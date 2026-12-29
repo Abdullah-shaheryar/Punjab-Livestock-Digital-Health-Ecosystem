@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-arabic'
 import './app.css'
+import { useVoiceNote } from './useVoiceNote.js'
 import { layouts, screens } from './design.json'
 import { readRoute, saveDraft, routeFor } from './navigation.js'
 
@@ -30,7 +31,7 @@ function Artwork({ item, language, style }) {
   </span>
 }
 
-function Layer({ item, language, navigate, parent }) {
+function Layer({ item, language, navigate, parent, transcript }) {
   const style = layouts[item.layout]
   const rtl = language === 'ur'
   const isLanguage = item.text === 'Urdu' || (item.text === 'English' && parent === 'Header')
@@ -41,15 +42,24 @@ function Layer({ item, language, navigate, parent }) {
     'Floating Saraiki assistant': rtl ? 'سرائیکی مدد' : 'Saraiki assistant'
   }[item.role]
   if (item.asset) return <Artwork item={item} language={language} style={style} />
+  if (item.role === 'What you said' && transcript) {
+    const [label, sample] = item.children
+    return <div style={style} data-role={item.role}>
+      <Layer item={label} language={language} navigate={navigate} />
+      <div className="review-transcript" style={layouts[sample.layout]} tabIndex={0}
+        lang="skr-Arab" dir="rtl">{transcript}</div>
+    </div>
+  }
   const children = item.children?.map((child, index) =>
-    <Layer key={index} item={child} language={language} navigate={navigate} parent={item.role} />)
+    <Layer key={index} item={child} language={language} navigate={navigate} parent={item.role} transcript={transcript} />)
   const content = item.text ?? children
   const textStyle = rtl && item.text && /^[A-Za-z]+$/.test(item.text)
     ? { ...style, fontFamily: "'Inter Variable', sans-serif" }
     : style
   const className = item.text ? 'copy' : 'group'
   if (action) {
-    const target = isLanguage ? 32 : item.to
+    const voiceEntry = ['Voice CTA', 'Tab · Voice', 'Floating Saraiki assistant'].includes(item.role)
+    const target = isLanguage ? 32 : voiceEntry ? 2 : item.to
     const nextLang = isLanguage ? (rtl ? 'en' : 'ur') : language
     return <button type="button" className={className} data-role={item.role} style={textStyle} aria-label={label}
       data-target={target} onClick={() => navigate(nextLang, target)}>
@@ -61,11 +71,64 @@ function Layer({ item, language, navigate, parent }) {
   return <Tag style={textStyle} className={className} data-role={item.role}>{content}</Tag>
 }
 
+function VoiceScreen({ screen, language, navigate, transcript, setTranscript, review }) {
+  const voice = useVoiceNote(language, result => {
+    setTranscript(result)
+    navigate(language, 3)
+  })
+  const { text } = voice
+  const content = screen.children.find(item => item.role === 'Content')
+  const actions = screen.children.find(item => item.role === 'Actions')
+  const [primary, secondary] = actions.children
+  const [title, description, panel, notice] = content.children
+  const layer = item => <Layer item={item} language={language} navigate={navigate} />
+
+  return <>
+    {screen.children.filter(item => item !== content && item !== actions).map(item =>
+      <Layer key={item.role} item={item} language={language} navigate={navigate} />)}
+    <div style={layouts[content.layout]} className="voice-content">
+      {layer(title)}
+      {review ? <>
+        <div style={layouts[description.layout]}>
+          {layer(description.children[0])}
+          <textarea aria-label={text.label} dir="rtl" lang="skr-Arab" value={transcript}
+            onChange={event => setTranscript(event.target.value)} />
+        </div>
+        <div style={layouts[panel.layout]} className="copy">{text.edit}</div>
+      </> : <>
+        {layer(description)}
+        <button type="button" style={layouts[panel.layout]} onClick={voice.action}
+          disabled={voice.busy} aria-label={voice.button} aria-pressed={voice.recording}>
+          {layer(panel.children[0])}
+          <span role="status" style={layouts[panel.children[1].layout]}>{voice.title}</span>
+        </button>
+        <div style={layouts[notice.layout]} role={voice.error ? 'alert' : 'status'}>
+          <div style={layouts[notice.children[0].layout]} className="copy">{voice.notice}</div>
+        </div>
+      </>}
+    </div>
+    <div style={layouts[actions.layout]}>
+      <button type="button" style={layouts[primary.layout]}
+        disabled={review ? !transcript.trim() : voice.busy}
+        onClick={review ? () => navigate(language, 4) : voice.action}>
+        {review ? layer(primary.children[0]) : voice.button}
+      </button>
+      {review ? <button type="button" style={layouts[secondary.layout]}
+        onClick={() => navigate(language, 2)}>{text.retry}</button> : voice.error
+        ? <button type="button" style={layouts[secondary.layout]}
+            onClick={() => navigate(language, 3)}>{text.type}</button>
+        : layer(secondary)}
+    </div>
+  </>
+}
+
 function App() {
   const [route, setRoute] = useState(readRoute)
+  const [transcript, setTranscript] = useState('')
   const [storageError, setStorageError] = useState(false)
   const { language, page } = route
   const screen = screens[language][page]
+  const reviewNote = [5, 25].includes(page) ? transcript : ''
   const width = page === 32 ? 375 : 360
   const height = page === 32 ? 812 : 800
 
@@ -84,6 +147,7 @@ function App() {
   }, [screen, language])
 
   function navigate(lang, target) {
+    if (target === 1 || target === 32 || target === 0) setTranscript('')
     const saved = saveDraft(target)
     setStorageError(saved === false)
     if (saved === false) return
@@ -93,8 +157,11 @@ function App() {
   return <main tabIndex={-1} className="phone" aria-label={screen.role}
     style={{ '--width': width, '--height': height }}>
     <div className="screen" style={{ ...layouts[screen.layout], width, height }}>
-      {screen.children.map((item, index) =>
-        <Layer key={index} item={item} language={language} navigate={navigate} />)}
+      {page === 2 || page === 3
+        ? <VoiceScreen key={page} screen={screen} language={language} navigate={navigate}
+            transcript={transcript} setTranscript={setTranscript} review={page === 3} />
+        : screen.children.map((item, index) =>
+            <Layer key={index} item={item} language={language} navigate={navigate} transcript={reviewNote} />)}
       {storageError && <output className="storage-error" role="alert">
         {language === 'ur' ? 'مسودہ محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔' : 'Draft could not be saved. Try again.'}
       </output>}

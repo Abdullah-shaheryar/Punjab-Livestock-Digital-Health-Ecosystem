@@ -6,7 +6,7 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
 await server.listen()
 let browser
 try {
- browser = await chromium.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true})
+ browser = await chromium.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true, args: ["--use-fake-device-for-media-stream"]})
  const page = await browser.newPage({viewport:{width:390,height:850}})
  const errors = []
  page.on('pageerror', e => errors.push(e.message))
@@ -63,6 +63,63 @@ try {
    await page.locator('nav button[data-target="32"]').click()
    await page.waitForURL('**/#/' + lang + '/32')
  }
+ // A denied permission should leave the farmer on the recording screen with a way to retry.
+ await page.evaluate(() => {
+   location.hash = '/en/2'
+   navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError') }
+ })
+ await page.locator('button[aria-pressed]').click()
+ await page.waitForSelector('[role="alert"]')
+ assert.match(await page.locator('[role="alert"]').innerText(), /microphone access/)
+ await page.reload()
+ // Use Chromium's synthetic microphone so tests never record the user's surroundings.
+ await page.context().grantPermissions(['microphone'])
+ for (const lang of ['en', 'ur']) {
+   await page.evaluate(lang => location.hash = '/' + lang + '/32', lang)
+   await page.waitForFunction(lang => document.documentElement.lang === lang, lang)
+   await page.locator('[data-role="Voice CTA"]').click()
+   await page.waitForURL('**/#/' + lang + '/2')
+   const mic = page.locator('button[aria-pressed]')
+   await mic.click()
+   await page.waitForSelector('button[aria-pressed="true"]')
+   await page.locator('[data-role="Back"]').click()
+   await page.waitForURL('**/#/' + lang + '/1')
+   await page.locator('button[data-target="2"]').click()
+   await page.waitForURL('**/#/' + lang + '/2')
+   await page.route('**/api/transcribe', route => route.fulfill({json: {text: ''}}))
+   await mic.click()
+   await page.waitForSelector('button[aria-pressed="true"]')
+   await page.waitForFunction(() => document.querySelector('.voice-content button').innerText.includes('1 / 40'))
+   await mic.click()
+   await page.waitForSelector('[role="alert"]')
+   await page.unroute('**/api/transcribe')
+   const sample = 'میݙی ڳاں بیمار ہے'
+   await page.route('**/api/transcribe', async route => {
+     const request = route.request()
+     assert.equal(request.method(), 'POST')
+     assert.equal(request.headers()['content-type'], 'application/octet-stream')
+     const samples = request.postDataBuffer()
+     assert.ok(samples.length > 16000 && samples.length <= 2560000)
+     await route.fulfill({json: {text: sample}})
+   })
+   await mic.click()
+   await page.waitForSelector('button[aria-pressed="true"]')
+   await page.waitForFunction(() => document.querySelector('.voice-content button').innerText.includes('1 / 40'))
+   await mic.click()
+   await page.waitForURL('**/#/' + lang + '/3')
+   const note = page.locator('textarea')
+   assert.equal(await note.inputValue(), sample)
+   assert.equal(await note.getAttribute('dir'), 'rtl')
+   await note.fill('')
+   assert.ok(await page.locator('button:disabled').isVisible())
+   await note.fill(sample + '۔')
+   await page.locator('.voice-content + div button').first().click()
+   await page.waitForURL('**/#/' + lang + '/4')
+   await page.locator('button[data-target="5"]').click()
+   await page.waitForURL('**/#/' + lang + '/5')
+   assert.equal(await page.locator('.review-transcript').innerText(), sample + '۔')
+   await page.unroute('**/api/transcribe')
+ }
  await page.setViewportSize({width:320,height:740})
  await page.evaluate(()=>location.hash='/en/32')
  await page.waitForFunction(()=>document.documentElement.lang==='en')
@@ -70,5 +127,5 @@ try {
  assert.deepEqual(small, [320, 320])
  assert.deepEqual(errors, [])
  assert.deepEqual(results, [])
- console.log('Passed 72 screen checks, bilingual vet draft flows and 320px layout check.')
+ console.log('Passed 72 screen checks, bilingual vet and voice flows and 320px layout check.')
 } finally {await browser?.close(); await server.close()}

@@ -3,3 +3,6 @@ dist/
 .env*
 *.log
 playwright-report/
+.venv/
+.models/
+__pycache__/
