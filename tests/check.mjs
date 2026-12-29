@@ -19,18 +19,28 @@ try {
      await page.evaluate(hash=>location.hash=hash,'/'+language+'/'+id)
      await page.waitForFunction(({language,id})=>document.documentElement.lang===language && document.title.startsWith(String(id).padStart(2,'0')), {language,id}, {timeout:2500})
      await page.evaluate(()=>document.fonts.ready)
+     await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())))
      const findings=await page.evaluate(()=>{
        const root=document.querySelector('.screen')
        const bounds=root.getBoundingClientRect()
        const overflow=[...document.querySelectorAll('.copy')].filter(n=>n.scrollHeight>n.clientHeight+Math.ceil(parseFloat(getComputedStyle(n).fontSize)*0.55)||n.scrollWidth>n.clientWidth+2).map(n=>n.innerText)
        const outside=[...document.querySelectorAll('button')].filter(n=>{const r=n.getBoundingClientRect();return r.left<bounds.left-1||r.right>bounds.right+1||r.bottom>bounds.bottom+1}).map(n=>n.innerText)
-       return {overflow,outside,width:bounds.width,height:bounds.height}
+       const artwork = [...document.images].filter(img => {
+         const slot = img.parentElement.getBoundingClientRect()
+         const actual = img.getBoundingClientRect()
+         return !img.naturalWidth || Math.abs(actual.width - slot.width) > 1 ||
+           (img.src.endsWith('.svg') && Math.abs(actual.height - slot.height) > 1)
+       }).map(img => img.src)
+       return {overflow,outside,artwork}
      })
+     if (process.env.V4_PREVIEW && [0, 20, 32].includes(id)) {
+       await page.locator('.screen').screenshot({path: 'tests/' + language + id + '.png', animations: 'disabled'})
+     }
      if (id === 32) {
        assert.equal(await page.locator('nav').evaluate(n => getComputedStyle(n).backgroundColor), 'rgb(255, 255, 255)')
        assert.equal(await page.getByRole('button', {name: language === 'en' ? 'Urdu' : 'English', exact: true}).count(), 1)
      }
-     if(findings.overflow.length||findings.outside.length)results.push([language,id,findings])
+     if(findings.overflow.length||findings.outside.length||findings.artwork.length)results.push([language,id,findings])
 
    }
  }
@@ -48,8 +58,8 @@ try {
      await page.waitForURL('**/#/' + lang + '/' + target)
    }
    await page.reload()
-   await page.waitForSelector('.draft-count')
-   assert.match(await page.locator('.draft-count').innerText(), /1$/)
+   await page.waitForSelector('nav')
+   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pldhe:v4:sample-drafts'))), [8])
    await page.locator('nav button[data-target="32"]').click()
    await page.waitForURL('**/#/' + lang + '/32')
  }

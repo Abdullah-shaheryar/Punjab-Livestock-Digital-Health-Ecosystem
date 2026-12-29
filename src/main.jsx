@@ -4,7 +4,7 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-arabic'
 import './app.css'
 import { layouts, screens } from './design.json'
-import { readRoute, saveDraft, savedDrafts, routeFor } from './navigation.js'
+import { readRoute, saveDraft, routeFor } from './navigation.js'
 
 const localAssets = import.meta.glob('/src/assets/*', { eager: true, query: '?url', import: 'default' })
 const imageNames = {
@@ -17,28 +17,16 @@ const imageNames = {
   PhotoFarmer: ['Guest farmer', 'مہمان کسان']
 }
 
-function Artwork({ item, language, style, navigate }) {
+function Artwork({ item, language, style }) {
   const src = localAssets['/src/assets/' + item.asset]
   const name = item.asset.split('.')[0]
   const description = imageNames[name]?.[language === 'ur' ? 1 : 0]
   const photo = Boolean(description)
-  if (!src) {
-    if (name === 'PhotoHero') {
-      const services = screens[language][0].children.find(node => node.role === 'Content')
-      return <div className="quick-actions" style={style}>
-        {services.children.filter(node => [1, 9].includes(node.to)).map(node =>
-          <button key={node.to} type="button" onClick={() => navigate(language, node.to)}>
-            {node.children.find(child => child.text).text}
-          </button>)}
-      </div>
-    }
-    return <span aria-hidden="true" data-role={item.role}
-      className={photo ? 'photo-fallback' : 'missing-art'} style={style} />
-  }
+  if (!src) throw new Error('Missing V4 asset ' + item.asset)
   return <span className="artwork" data-role={item.role} style={style}>
     <img alt={description ?? ''} src={src} style={item.offset == null
       ? { objectFit: photo ? 'cover' : 'contain' }
-      : { height: 'auto', top: item.offset + '%' }} />
+      : { height: (100 * style.width / style.height) + '%', top: item.offset + '%' }} />
   </span>
 }
 
@@ -52,27 +40,29 @@ function Layer({ item, language, navigate, parent }) {
     'Open service menu': rtl ? 'سہولتیں' : 'Services',
     'Floating Saraiki assistant': rtl ? 'سرائیکی مدد' : 'Saraiki assistant'
   }[item.role]
-  if (item.asset) return <Artwork item={item} language={language} style={style} navigate={navigate} />
+  if (item.asset) return <Artwork item={item} language={language} style={style} />
   const children = item.children?.map((child, index) =>
     <Layer key={index} item={child} language={language} navigate={navigate} parent={item.role} />)
   const content = item.text ?? children
+  const textStyle = rtl && item.text && /^[A-Za-z]+$/.test(item.text)
+    ? { ...style, fontFamily: "'Inter Variable', sans-serif" }
+    : style
   const className = item.text ? 'copy' : 'group'
   if (action) {
     const target = isLanguage ? 32 : item.to
     const nextLang = isLanguage ? (rtl ? 'en' : 'ur') : language
-    return <button type="button" className={className} data-role={item.role} style={style} aria-label={label}
+    return <button type="button" className={className} data-role={item.role} style={textStyle} aria-label={label}
       data-target={target} onClick={() => navigate(nextLang, target)}>
       {content}
       {label && <span className="control-label">{label}</span>}
     </button>
   }
   const Tag = item.role === 'Bottom bar' || item.role === 'Bottom navigation' ? 'nav' : 'div'
-  return <Tag style={style} className={className} data-role={item.role}>{content}</Tag>
+  return <Tag style={textStyle} className={className} data-role={item.role}>{content}</Tag>
 }
 
 function App() {
   const [route, setRoute] = useState(readRoute)
-  const [drafts, setDrafts] = useState(savedDrafts)
   const [storageError, setStorageError] = useState(false)
   const { language, page } = route
   const screen = screens[language][page]
@@ -97,21 +87,18 @@ function App() {
     const saved = saveDraft(target)
     setStorageError(saved === false)
     if (saved === false) return
-    if (saved) setDrafts(saved)
     window.location.hash = routeFor(lang, target)
   }
 
   return <main tabIndex={-1} className="phone" aria-label={screen.role}
     style={{ '--width': width, '--height': height }}>
-    <div className={Object.keys(localAssets).length ? "screen" : "screen text-only"} style={{ ...layouts[screen.layout], width, height }}>
+    <div className="screen" style={{ ...layouts[screen.layout], width, height }}>
       {screen.children.map((item, index) =>
         <Layer key={index} item={item} language={language} navigate={navigate} />)}
       {storageError && <output className="storage-error" role="alert">
         {language === 'ur' ? 'مسودہ محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔' : 'Draft could not be saved. Try again.'}
       </output>}
-      {page === 7 && drafts.length > 0 && <output className="draft-count">
-        {language === 'ur' ? 'اس فون پر محفوظ' : 'Saved on this device'} · {drafts.length}
-      </output>}
+
     </div>
   </main>
 }

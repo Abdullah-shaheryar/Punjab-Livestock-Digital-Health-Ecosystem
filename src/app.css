@@ -7,19 +7,16 @@ button:focus-visible { outline: 3px solid #cb7f1a; outline-offset: -3px; z-index
 button:active { filter: brightness(.93); }
 .phone { width: min(100%, calc(var(--width) * 1px)); margin: auto; outline: none; container-type: inline-size; }
 .screen { position: relative; direction: ltr; transform-origin: top left; zoom: calc(100cqw / (var(--width) * 1px)); }
-.group, .copy, .artwork, .photo-fallback, .missing-art { position: relative; flex-shrink: 0; }
-.copy { display: flex; flex-direction: column; justify-content: center; line-height: 1.32; overflow-wrap: anywhere; }
+.group, .copy, .artwork { position: relative; flex-shrink: 0; }
+.copy { display: flex; flex-direction: column; justify-content: center; line-height: 1.3; overflow-wrap: anywhere; }
 html[lang="ur"] .copy { direction: rtl; }
-.artwork, .photo-fallback { display: block; overflow: hidden; }
-.artwork img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.photo-fallback { background: #e9f3eb; color: #455c54; display: grid; place-items: center; text-align: center; font-size: 16px; }
-.missing-art { display: block; }
+.artwork { display: block; overflow: hidden; }
+.artwork img { position: absolute; inset: 0; }
+.artwork img:not([src$=".svg"]) { width: 100%; height: 100%; }
+.artwork img[src$=".svg"] { margin: auto; }
 .control-label { font-size: 12px; color: #095c47; text-align: center; line-height: 1.3; }
-button:has(.artwork) > .control-label { position: absolute; clip-path: inset(50%); }
-button:has(.missing-art) > .control-label { position: absolute; inset: 0; display: grid; place-items: center; overflow-wrap: anywhere; }
-button[aria-label="Saraiki assistant"] .control-label, button[aria-label="سرائیکی مدد"] .control-label { color: white; font-size: 10px; }
+button > .control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 nav { z-index: 1; }
-.draft-count { position: absolute; bottom: 84px; left: 16px; font-size: 12px; color: #095c47; }
 @media (min-width: 500px) {
   body { padding: 24px 0; }
   .screen { border-radius: 14px; overflow: hidden; box-shadow: 0 6px 30px #193f3326; }
@@ -28,32 +25,8 @@ nav { z-index: 1; }
   button:has([data-role="Mascot loop · Present mode"]) { animation: pulse 2s infinite; }
   @keyframes pulse { 0%, 62.5%, 95%, 100% { transform: scale(1); } 77.5% { transform: scale(1.08); } }
 }
-.group, .copy, .artwork, .photo-fallback, .missing-art { min-width: 0; }
+.group, .copy, .artwork { min-width: 0; }
 
-button[aria-label="Services"] .control-label, button[aria-label="سہولتیں"] .control-label { position: absolute; inset: 0; display: grid; place-items: center; }
-.screen:has(.artwork[data-role="Icon · menu"]) button[aria-label="Services"] .control-label, .screen:has(.artwork[data-role="Icon · menu"]) button[aria-label="سہولتیں"] .control-label { clip-path: inset(50%); }
-
-
-html[lang="ur"] .copy { line-height: 1.22; }
-.quick-actions {
-  display: grid;
-  align-content: center;
-  gap: 12px;
-  padding-inline: 20px;
-  background: #eef1f5;
-  direction: inherit;
-}
-html[lang="ur"] .quick-actions { direction: rtl; }
-.quick-actions button {
-  font-size: 18px;
-  font-weight: 600;
-  background: white;
-  color: #163d35;
-  border-radius: 12px;
-  padding: 16px;
-  text-align: start;
-  border: 1px solid #b9cdc4;
-}
 .storage-error {
   position: absolute;
   top: 8px;
@@ -66,23 +39,13 @@ html[lang="ur"] .quick-actions { direction: rtl; }
   z-index: 4;
 }
 html[lang="ur"] .storage-error { direction: rtl; }
-.photo-fallback, .missing-art { visibility: hidden; }
-.text-only [data-role="Content"] > button > .photo-fallback,
-.text-only [data-role="Tools"] .photo-fallback,
-.text-only [data-role="Bottom bar"] .missing-art,
-.text-only [data-role="Brand"] .missing-art { display: none; }
-.text-only [data-role="Content"] > button:has(.photo-fallback),
-.text-only [data-role="Tools"] button {
-  justify-content: center !important;
-  background: #e9f3eb !important;
+
+.screen { overflow: hidden; }
+[data-role="Bottom navigation"] .copy { line-height: 19px; }
+html[lang="ur"] [data-role="Bottom navigation"] .copy { line-height: 1.3; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-role="Mascot poster · editor preview"] { visibility: hidden; }
 }
-.text-only [data-role="Content"] > button:has(.photo-fallback) > .copy { width: 240px !important; }
-.text-only [data-role="Help and complaints"] .copy { left: 14px !important; width: 307px !important; }
-.text-only [data-role="Cattle weight"] .copy,
-.text-only [data-role="Cattle breed"] .copy { transform: translateY(-35px); }
-.text-only [data-role="Bottom navigation"] .copy { top: 23px !important; }
-.text-only [data-role="Voice CTA"] .copy { left: 8px !important; width: 159px !important; }
-.text-only [data-role="Brand"] { justify-content: space-between; padding-inline: 16px; }
-.text-only [data-role="Header"] > div.copy { left: 139px !important; text-align: center !important; }
-button[aria-label="Saraiki assistant"] .control-label,
-button[aria-label="سرائیکی مدد"] .control-label { position: absolute; inset: 0; display: grid; place-items: center; }
+@media (prefers-reduced-motion: reduce) {
+  [data-role="Mascot loop · Present mode"] { visibility: hidden; }
+}

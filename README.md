@@ -17,7 +17,7 @@ Open the address printed by Vite. Choose Urdu or English in the welcome header. 
 
 The app uses sample data. It stores sample draft IDs in browser local storage. Voice, location, camera, weight, breed and submission flows use demonstration screens. Backend services and machine learning models are planned for a later phase.
 
-The original Figma assets were unavailable during export. The interface uses text controls in their place. To restore the artwork, place the original images and icons in `src/assets/` using the filenames listed as keys under `files` in `src/design.json`.
+The original V4 photos, icons and animated mascot are bundled in `src/assets/`. The two language layouts and their prototype links are defined in `src/design.json`.
 
 ## Verification
 
