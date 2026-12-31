@@ -1,6 +1,6 @@
 # Punjab Livestock Digital Health Ecosystem
 
-This React frontend implements the V4 farmer screens in English and Urdu. The welcome screen offers Saraiki voice recording and transcription. The interface includes vet visits, vaccination requests, complaints, cattle weight and breed examples, and a farmer profile.
+This React frontend implements the V4 farmer screens in English and Urdu. The welcome screen offers Saraiki voice recording, transcription and a supervised veterinary assistant. The interface includes vet visits, vaccination requests, complaints, cattle weight and breed examples, and a farmer profile.
 
 ## Run locally
 
@@ -13,29 +13,46 @@ npm run dev
 
 Open the address printed by Vite. Choose Urdu or English in the welcome header. The offline draft demonstration is available at `/#/en/23` and `/#/ur/23`.
 
-## Saraiki voice notes
+## Saraiki veterinary agent
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/) to set up the local speech recognizer once. From the project folder in PowerShell, run
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/) to set up the local agent once. From the project folder in PowerShell, run the following commands. Adjust the ZIP path if needed.
 
 ```powershell
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -r speech/requirements.txt
-.venv/Scripts/python.exe speech/transcribe.py --download
+.venv/Scripts/python.exe speech/install_agent.py "$env:USERPROFILE/Downloads/Saraiki-Automated-Agent.zip"
 npm run dev
 ```
 
-The download checks the SHA-256 of the 292 MB int8 ONNX archive before unpacking it into `.models/`. The runtime uses the original Python recognition modules from `saraiki-stt.zip` and Meta's omniASR CTC 300M v2 weights. The decoder restricts output to Saraiki characters. Accuracy varies, so review the text before continuing.
+The installer verifies the ONNX weights, token map and decoder against the supplied Livestock v2 Agricultural hashes. It stores these files and the original license and attribution notices under `.models/livestock-v2-agri/`. The model remains local. The agent uses the provided glossary and ten veterinary cards for local retrieval. The optional Qwen selector, experimental Whisper adapter and speech synthesis are outside this setup.
 
-Open the app on localhost or HTTPS. Tap **Speak Saraiki** or choose **Record a voice note** in the vet flow. Allow microphone access, speak for up to 40 seconds and tap **Stop and transcribe**. Check voice note shows the editable, right-to-left transcript. The app sends audio to the same-origin Vite server for CPU inference. It does not write recordings or transcripts to disk. The corrected text stays in memory during request review. The existing demo draft stores only a sample ID.
+Tap **Speak Saraiki** or **Record a voice note**. Record up to 20 seconds, or choose **Type your note**. On **Check voice note**, correct the text and verify the animal, symptoms and any negation. Select **Confirm and ask the Saraiki agent** to get a draft reply. Editing clears the reply. You can continue to the vet request review. The agent's clinical review is pending and its accuracy on spontaneous farmer speech is unmeasured. Use it under veterinary supervision.
 
-The voice endpoint runs with `npm run dev` and `npm run preview`. A static deployment of `dist/` needs a separate server for `POST /api/transcribe`, which accepts mono 16 kHz little-endian float32 samples and returns JSON with a `text` field.
+The Vite development and preview servers process one request at a time. Audio and text stay in memory. Microphone access requires localhost or HTTPS. A static deployment needs a separate backend for these endpoints.
+
+- `POST /api/transcribe` accepts 0.5–20 seconds of mono 16 kHz little-endian float32 audio and returns the transcript, suggestions and urgency flag.
+- `POST /api/answer` accepts JSON with a 2–600 character `transcript` and `confirmed: true`. It returns a Saraiki reply, urgency flag, source and review status.
+
+## Cattle breed identification
+
+The local predictor uses the [PLDHE breed model](https://github.com/syedMoeenhaider/Pldhe/tree/89469289f92db4657565a9624af4abde734fc4d9/breed-model). Install the CPU dependencies in the same Python environment.
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe --index https://download.pytorch.org/whl/cpu -r breed/requirements.txt
+```
+
+Place the trained checkpoint at `.models/PLDHE-Breed-Model-94.9.pt` or `.models/breed_model.pt`. The GitHub folder contains the predictor and instructions. Obtain the weights separately from the model owner. The endpoint checks the files on each request.
+
+Choose **Cattle breed**, then take a picture or choose a gallery photo of one cow. Select **Identify breed** after checking the preview. The local `POST /api/breed` endpoint accepts a JPEG, PNG or WebP up to 10 MB and 25 megapixels. It processes the image in memory. Camera access requires localhost or HTTPS.
+
+The classifier uses EfficientNet-B0 and the source model's seven classes. Confirmation requires a rounded score of at least 55% and a lead of at least 15 percentage points over the next class. Up to two alternatives with scores of at least 3% show visual similarity. These scores cannot establish ancestry. The app shows the source's breed-based milk range only for a confirmed result. These estimates apply to cows and vary by animal.
 
 ## Scope
 
-The app uses sample data. It stores sample draft IDs in browser local storage. Location, camera, weight, breed and submission flows use demonstration screens.
+The app uses sample data. It stores sample draft IDs in browser local storage. Reviewed Saraiki notes stay in memory for the current app session and disappear on reload. Location, weight and submission flows use demonstration screens.
 
 The original V4 photos, icons and animated mascot are bundled in `src/assets/`. The two language layouts and their prototype links are defined in `src/design.json`.
 
 ## Verification
 
-Run `npm run build` for a production build. Run `npm test` to check all 72 screens and the bilingual vet and voice flows in Chrome. Browser tests use a synthetic microphone and controlled responses. The test uses the default Windows Chrome installation. Set `CHROME_PATH` to your browser executable if installed elsewhere.
+Run `npm run build` for a production build. Run `npm test` to check all 72 screens and the bilingual vet, voice, agent and breed flows in Chrome. Browser tests use a synthetic microphone, controlled transcripts, a synthetic camera, controlled breed responses and the real local answer endpoint. The test uses the default Windows Chrome installation. Set `CHROME_PATH` to your browser executable if installed elsewhere.

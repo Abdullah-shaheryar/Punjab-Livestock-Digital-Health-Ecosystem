@@ -1,0 +1,54 @@
+﻿english	category	forms	seen_in_common_voice
+cow	animal	ڳاں|ڳائیں|ڳئیں|گائے|گائیں	18
+buffalo	animal	من٘جھ|منجھ|مین٘ھ|مینھ|من٘جھیں|منجھیں|بھینس|بھین٘س	30
+goat	animal	ٻکری|ٻکریاں|ٻکریں|ٻکرا|ٻکرے|بکری|بکریاں	28
+sheep	animal	بھیݙ|بھیݙاں|بھیݙیں|بھیڑ|بھیڑیں|لیلا|لیلے	38
+cow calf	animal	وچھا|وچھی|وچھے|وچھیاں|بچھڑا|بچھڑے	11
+buffalo calf	animal	کٹا|کٹی|کٹے|کٹیاں	9
+bull or ox	animal	ݙاند|سانھ|سان٘ھ|ڈھڳا|بیل	6
+camel	animal	اٹھاں|ݙاچی|اونٹ	11
+horse	animal	گھوڑا|گھوڑی|گھوڑے	43
+donkey	animal	کھوتا|کھوتی|گݙون٘ہہ|گݙوں|گدھا	17
+chicken	animal	ککڑ|ککڑی|ککڑیں|ککڑیاں|مرغی|مرغیاں	17
+livestock	animal	جانور|جانوراں|جانوروں|ڄناور|ݙنگر|ڈنگر|ڈھور|مویشی	5
+herd	animal	اڄڑ|اجڑ|ریوڑ	8
+milk	feed	کھیر|دودھ	26
+fodder	feed	پٹھے|گھاہ|چارا|چارہ	11
+concentrate feed	feed	ونڈا|وݨڈا	0
+sick	health	بیمار|بیماری|بیماریاں	9
+fever	health	تپ|تاپ|بخار	5
+medicine	health	دوا|دوائی|دوائیاں	4
+vaccine or injection	health	ٹیکہ|ٹیکا|ٹیکے|ویکسین	0
+doctor or vet	health	ڈاکٹر|ݙاکٹر|ڈاکٹراں	0
+tick	health	چچڑ|چیچڑ|چیچڑیاں	3
+worms	health	کیڑے	1
+diarrhoea	health	دست|پیچش	0
+bloat	health	اپھارہ|اپھارا	0
+pregnant	health	گبھݨ|گبھن	0
+foot-and-mouth disease	health	منہ کھر|مون٘ہہ کھر	0
+haemorrhagic septicaemia	health	گل گھوٹو|ڳل گھوٹو	0
+lumpy skin disease	health	لمپی سکن|لمپی	0
+mastitis	health	ساڑو	0
+peste des petits ruminants	health	کاٹا	0
+Newcastle disease	health	رانی کھیت	0
+hospital	service	ہسپتال	0
+complaint	service	شکایت	0
+weight	service	وزن	0
+breed	service	نسل|نسلاں	1
+Sahiwal	breed	ساہیوال|ساہیوالی	0
+Cholistani	breed	چولستانی	0
+Nili-Ravi	breed	نیلی راوی	0
+Beetal	breed	بیتل|ٻیتل	0
+Kajli	breed	کجلی	0
+Friesian	breed	فریزین	0
+village	place	وستی|ڳوٹھ|پنڈ	4
+Multan	place	ملتان	7
+Shujabad	place	شجاع آباد|شجاعباد	0
+Layyah	place	لیہ	1
+Muzaffargarh	place	مظفر ڳڑھ|مظفرڳڑھ|مظفر گڑھ|مظفرگڑھ	0
+Dera Ghazi Khan	place	ݙیرہ غازی خان|ڈیرہ غازی خان	0
+Bahawalpur	place	بہاولپور|بہاول پور	1
+Lodhran	place	لودھراں	0
+Rajanpur	place	راجن پور|راجنپور	0
+Kot Addu	place	کوٹ ادو	0
+Taunsa	place	تونسہ	0

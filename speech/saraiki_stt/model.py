@@ -108,6 +108,10 @@ class OnnxRecognizer:
             str(self.dir / "model.onnx"), options, providers=["CPUExecutionProvider"]
         )
         self._tokens = load_tokens(self.dir / "tokens.txt")
+        self._decoder = None
+        if (self.dir / "decoder.json").exists():
+            from .decoder import Decoder
+            self._decoder = Decoder.load(self.dir / "decoder.json", self._tokens)
         self._allowed = None
         if saraiki_only:
             keep = set(ALPHABET) | {" "}
@@ -117,6 +121,9 @@ class OnnxRecognizer:
         """The checksum of the weights, so that results can never be mixed up between models."""
         with open(self.dir / "model.onnx", "rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
+        if self._decoder:
+            for name in ("tokens.txt", "decoder.json"):
+                digest += ":" + hashlib.sha256((self.dir / name).read_bytes()).hexdigest()
         return digest + ("" if self._allowed is None else " saraiki-only")
 
     def logits(self, audio: np.ndarray) -> np.ndarray:
@@ -124,6 +131,8 @@ class OnnxRecognizer:
 
     def __call__(self, audio: np.ndarray) -> str:
         parts = [p for p in split_long(audio) if len(p) >= RATE // 10]
+        if self._decoder:
+            return " ".join(filter(None, (self._decoder(self.logits(p)) for p in parts)))
         return " ".join(filter(None, (greedy_decode(self.logits(p), self._tokens, self._allowed) for p in parts)))
 
 

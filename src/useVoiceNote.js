@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-const secondsLimit = 40
+const secondsLimit = 20
 const sampleRate = 16000
 
 const messages = {
@@ -11,7 +11,7 @@ const messages = {
     recording: 'Recording',
     stop: 'Stop and transcribe',
     processing: 'Transcribing your voice…',
-    hint: 'Speak clearly for up to 40 seconds. Check the text before continuing.',
+    hint: 'Speak clearly for up to 20 seconds. Check the text before continuing.',
     denied: 'Allow microphone access in your browser, then try again.',
     unavailable: 'Use a browser with a microphone on HTTPS or localhost.',
     empty: 'No speech detected. Please speak closer to the microphone and try again.',
@@ -28,7 +28,7 @@ const messages = {
     recording: 'ریکارڈنگ جاری ہے',
     stop: 'روکیں اور تحریر دیکھیں',
     processing: 'آواز کو تحریر میں بدلا جا رہا ہے…',
-    hint: 'چالیس سیکنڈ تک صاف بولیں۔ آگے بڑھنے سے پہلے تحریر دیکھیں۔',
+    hint: 'بیس سیکنڈ تک صاف بولیں۔ آگے بڑھنے سے پہلے تحریر دیکھیں۔',
     denied: 'براؤزر میں مائیک کی اجازت دیں اور دوبارہ کوشش کریں۔',
     unavailable: 'مائیک والا براؤزر محفوظ کنکشن پر کھولیں۔',
     empty: 'آواز سنائی نہیں دی۔ مائیک کے قریب بول کر دوبارہ کوشش کریں۔',
@@ -62,7 +62,8 @@ async function transcribe(blob, signal) {
     signal
   })
   if (!response.ok) throw new Error('Transcription failed')
-  return (await response.json()).text.trim()
+  const result = await response.json()
+  return { ...result, text: result.text.trim() }
 }
 
 export function useVoiceNote(language, onTranscript) {
@@ -127,7 +128,7 @@ export function useVoiceNote(language, onTranscript) {
           if (!chunks.length) return fail(session, 'empty')
           const result = await transcribe(new Blob(chunks, { type: recorder.mimeType }), session.controller.signal)
           if (active.current !== session) return
-          if (!result) return fail(session, 'empty')
+          if (!result.text) return fail(session, 'empty')
           active.current = null
           onTranscript(result)
         } catch {
@@ -156,7 +157,7 @@ export function useVoiceNote(language, onTranscript) {
     busy,
     action: recording ? stop : start,
     button: recording ? text.stop : busy ? text[status] : text.start,
-    title: recording ? text.recording + ' · ' + seconds + ' / 40' : busy ? text[status] : text.ready,
+    title: recording ? text.recording + ' · ' + seconds + ' / ' + secondsLimit : busy ? text[status] : text.ready,
     notice: error ? text[status] : text.hint,
     error
   }

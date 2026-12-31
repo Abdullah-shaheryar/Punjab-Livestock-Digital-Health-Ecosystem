@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-arabic'
 import './app.css'
+import { BreedScreen } from './BreedScreen.jsx'
+import { AgentReview } from './AgentReview.jsx'
 import { useVoiceNote } from './useVoiceNote.js'
 import { layouts, screens } from './design.json'
 import { readRoute, saveDraft, routeFor } from './navigation.js'
@@ -52,7 +54,10 @@ function Layer({ item, language, navigate, parent, transcript }) {
   }
   const children = item.children?.map((child, index) =>
     <Layer key={index} item={child} language={language} navigate={navigate} parent={item.role} transcript={transcript} />)
-  const content = item.text ?? children
+  const content = parent === 'Notice' && transcript && item.text
+    ? (rtl ? 'یہ مسودہ صرف اس سیشن میں رہے گا۔ درخواست نہیں بھیجی گئی۔'
+      : 'This draft stays in this session. No request has been sent.')
+    : item.text ?? children
   const textStyle = rtl && item.text && /^[A-Za-z]+$/.test(item.text)
     ? { ...style, fontFamily: "'Inter Variable', sans-serif" }
     : style
@@ -71,9 +76,9 @@ function Layer({ item, language, navigate, parent, transcript }) {
   return <Tag style={textStyle} className={className} data-role={item.role}>{content}</Tag>
 }
 
-function VoiceScreen({ screen, language, navigate, transcript, setTranscript, review }) {
+function VoiceScreen({ screen, language, navigate, note, setNote, review }) {
   const voice = useVoiceNote(language, result => {
-    setTranscript(result)
+    setNote(result)
     navigate(language, 3)
   })
   const { text } = voice
@@ -88,14 +93,8 @@ function VoiceScreen({ screen, language, navigate, transcript, setTranscript, re
       <Layer key={item.role} item={item} language={language} navigate={navigate} />)}
     <div style={layouts[content.layout]} className="voice-content">
       {layer(title)}
-      {review ? <>
-        <div style={layouts[description.layout]}>
-          {layer(description.children[0])}
-          <textarea aria-label={text.label} dir="rtl" lang="skr-Arab" value={transcript}
-            onChange={event => setTranscript(event.target.value)} />
-        </div>
-        <div style={layouts[panel.layout]} className="copy">{text.edit}</div>
-      </> : <>
+      {review ? <AgentReview language={language} note={note} label={text.label}
+        onEdit={value => setNote({ text: value })} /> : <>
         {layer(description)}
         <button type="button" style={layouts[panel.layout]} onClick={voice.action}
           disabled={voice.busy} aria-label={voice.button} aria-pressed={voice.recording}>
@@ -109,14 +108,14 @@ function VoiceScreen({ screen, language, navigate, transcript, setTranscript, re
     </div>
     <div style={layouts[actions.layout]}>
       <button type="button" style={layouts[primary.layout]}
-        disabled={review ? !transcript.trim() : voice.busy}
+        disabled={review ? !note.text.trim() : voice.busy}
         onClick={review ? () => navigate(language, 4) : voice.action}>
         {review ? layer(primary.children[0]) : voice.button}
       </button>
       {review ? <button type="button" style={layouts[secondary.layout]}
-        onClick={() => navigate(language, 2)}>{text.retry}</button> : voice.error
+        onClick={() => navigate(language, 2)}>{text.retry}</button> : !voice.busy && !voice.recording
         ? <button type="button" style={layouts[secondary.layout]}
-            onClick={() => navigate(language, 3)}>{text.type}</button>
+            onClick={() => { setNote({ text: '' }); navigate(language, 3) }}>{text.type}</button>
         : layer(secondary)}
     </div>
   </>
@@ -124,11 +123,13 @@ function VoiceScreen({ screen, language, navigate, transcript, setTranscript, re
 
 function App() {
   const [route, setRoute] = useState(readRoute)
-  const [transcript, setTranscript] = useState('')
+  const [note, setNote] = useState({ text: '' })
+  const [voiceDrafts, setVoiceDrafts] = useState({})
   const [storageError, setStorageError] = useState(false)
   const { language, page } = route
   const screen = screens[language][page]
-  const reviewNote = [5, 25].includes(page) ? transcript : ''
+  const reviewNote = [5, 25].includes(page) ? note.text
+    : voiceDrafts[page === 6 ? 8 : page === 30 ? 31 : page]
   const width = page === 32 ? 375 : 360
   const height = page === 32 ? 812 : 800
 
@@ -147,8 +148,11 @@ function App() {
   }, [screen, language])
 
   function navigate(lang, target) {
-    if (target === 1 || target === 32 || target === 0) setTranscript('')
-    const saved = saveDraft(target)
+    if (target === 1 || target === 32 || target === 0) setNote({ text: '' })
+    if (target === 24 && page === 31) setNote({ text: voiceDrafts[31] ?? '' })
+    const draft = target === 6 ? 8 : target === 30 ? 31 : null
+    const saved = draft && note.text ? true : saveDraft(target)
+    if (draft && saved) setVoiceDrafts(previous => ({ ...previous, [draft]: note.text }))
     setStorageError(saved === false)
     if (saved === false) return
     window.location.hash = routeFor(lang, target)
@@ -157,9 +161,12 @@ function App() {
   return <main tabIndex={-1} className="phone" aria-label={screen.role}
     style={{ '--width': width, '--height': height }}>
     <div className="screen" style={{ ...layouts[screen.layout], width, height }}>
-      {page === 2 || page === 3
+      {page >= 15 && page <= 18
+        ? <BreedScreen screen={screen} page={page} language={language} navigate={navigate}
+            layer={item => <Layer key={item.role ?? item.layout} item={item} language={language} navigate={navigate} />} />
+        : page === 2 || page === 3
         ? <VoiceScreen key={page} screen={screen} language={language} navigate={navigate}
-            transcript={transcript} setTranscript={setTranscript} review={page === 3} />
+            note={note} setNote={setNote} review={page === 3} />
         : screen.children.map((item, index) =>
             <Layer key={index} item={item} language={language} navigate={navigate} transcript={reviewNote} />)}
       {storageError && <output className="storage-error" role="alert">

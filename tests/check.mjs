@@ -10,7 +10,7 @@ try {
  const page = await browser.newPage({viewport:{width:390,height:850}})
  const errors = []
  page.on('pageerror', e => errors.push(e.message))
- await page.goto(server.resolvedUrls.local[0])
+ await page.goto(server.resolvedUrls.local[0], { timeout: 60000 })
  await page.waitForSelector('main')
  await page.evaluate(() => document.fonts.ready)
  const results=[]
@@ -36,6 +36,11 @@ try {
      if (process.env.V4_PREVIEW && [0, 20, 32].includes(id)) {
        await page.locator('.screen').screenshot({path: 'tests/' + language + id + '.png', animations: 'disabled'})
      }
+     if (id === 2 || id === 17) {
+       const action = page.locator('.voice-content + div, .breed-content + div').locator('button').first()
+       assert.equal(await action.evaluate(n => getComputedStyle(n).color), 'rgb(255, 255, 255)')
+     }
+     if (id === 18) assert.ok(await page.locator('[data-role="Header"]').isVisible())
      if (id === 32) {
        assert.equal(await page.locator('nav').evaluate(n => getComputedStyle(n).backgroundColor), 'rgb(255, 255, 255)')
        assert.equal(await page.getByRole('button', {name: language === 'en' ? 'Urdu' : 'English', exact: true}).count(), 1)
@@ -44,7 +49,7 @@ try {
 
    }
  }
- page.setDefaultTimeout(4000)
+ page.setDefaultTimeout(12000)
  await page.evaluate(() => location.hash = '/ur/32')
  await page.waitForFunction(() => document.title.startsWith('32'))
  for (const lang of ['en', 'ur']) {
@@ -89,7 +94,7 @@ try {
    await page.route('**/api/transcribe', route => route.fulfill({json: {text: ''}}))
    await mic.click()
    await page.waitForSelector('button[aria-pressed="true"]')
-   await page.waitForFunction(() => document.querySelector('.voice-content button').innerText.includes('1 / 40'))
+   await page.waitForFunction(() => document.querySelector('.voice-content button').innerText.includes('1 / 20'))
    await mic.click()
    await page.waitForSelector('[role="alert"]')
    await page.unroute('**/api/transcribe')
@@ -99,26 +104,82 @@ try {
      assert.equal(request.method(), 'POST')
      assert.equal(request.headers()['content-type'], 'application/octet-stream')
      const samples = request.postDataBuffer()
-     assert.ok(samples.length > 16000 && samples.length <= 2560000)
+     assert.ok(samples.length > 16000 && samples.length <= 1280000)
      await route.fulfill({json: {text: sample}})
    })
    await mic.click()
    await page.waitForSelector('button[aria-pressed="true"]')
-   await page.waitForFunction(() => document.querySelector('.voice-content button').innerText.includes('1 / 40'))
+   await page.waitForFunction(() => document.querySelector('.voice-content button').innerText.includes('1 / 20'))
    await mic.click()
    await page.waitForURL('**/#/' + lang + '/3')
    const note = page.locator('textarea')
    assert.equal(await note.inputValue(), sample)
    assert.equal(await note.getAttribute('dir'), 'rtl')
    await note.fill('')
-   assert.ok(await page.locator('button:disabled').isVisible())
+   assert.equal(await page.locator('button:disabled').count(), 2)
+   await note.fill(sample + '۔')
+   await page.locator('.ask-agent').click()
+   await page.waitForSelector('.agent-reply', {timeout: 12000})
+   assert.equal(await page.locator('.agent-reply p').getAttribute('lang'), 'skr-Arab')
+   await note.fill('ساہ نئیں')
+   assert.equal(await page.locator('.agent-reply').count(), 0)
+   await page.locator('.ask-agent').click()
+   await page.waitForSelector('.agent-reply', {timeout: 12000})
+   assert.ok(await page.locator('.agent-review strong[role="alert"]').isVisible())
    await note.fill(sample + '۔')
    await page.locator('.voice-content + div button').first().click()
    await page.waitForURL('**/#/' + lang + '/4')
    await page.locator('button[data-target="5"]').click()
    await page.waitForURL('**/#/' + lang + '/5')
    assert.equal(await page.locator('.review-transcript').innerText(), sample + '۔')
+   await page.locator('button[data-target="6"]').click()
+   await page.locator('button[data-target="8"]').click()
+   assert.equal(await page.locator('.review-transcript').innerText(), sample + '۔')
+   assert.ok(await page.evaluate(() => !JSON.stringify(localStorage).includes('بیمار')))
    await page.unroute('**/api/transcribe')
+ }
+ const unconfirmed = await page.request.post(server.resolvedUrls.local[0] + 'api/answer', {
+   data: { transcript: 'بیمار', confirmed: false }
+ })
+ assert.equal(unconfirmed.status(), 422)
+ await page.context().grantPermissions(['camera'])
+ page.setDefaultTimeout(12000)
+ for (const language of ['en', 'ur']) {
+   await page.evaluate(lang => location.hash = '/' + lang + '/15', language)
+   await page.waitForFunction(lang => document.documentElement.lang === lang && document.title.startsWith('15'), language)
+   await page.locator('button[data-target="17"]').click()
+   await page.locator('input[type="file"]').setInputFiles('src/assets/PhotoWeight.png')
+   await page.waitForSelector('.breed-content img')
+   const submit = page.locator('.breed-content + div button').first()
+   await page.route('**/api/breed', route => route.fulfill({json: {error: 'model_missing'}}))
+   await submit.click()
+   await page.waitForSelector('.breed-hint[role="alert"]')
+   await page.unroute('**/api/breed')
+   await page.locator('.breed-content + div button').last().click()
+   await page.locator('input[type="file"]').setInputFiles('src/assets/PhotoWeight.png')
+   await page.waitForSelector('.breed-content img')
+   await page.route('**/api/breed', async route => {
+     assert.equal(route.request().headers()['content-type'], 'image/png')
+     await route.fulfill({json: { breed: 'Crossbred (mixed)', confidence: 70,
+       alternatives: [{breed: 'Friesian cross', score: 15}], milk: '15-20' }})
+   })
+   await submit.click()
+   await page.waitForSelector('.breed-result')
+   assert.match(await page.locator('.breed-result').innerText(), /15-20/)
+   await page.unroute('**/api/breed')
+   await page.locator('button[data-target="15"]').first().click()
+   await page.locator('button[data-target="16"]').click()
+   await page.waitForSelector('.breed-content video')
+   await submit.click()
+   await page.waitForSelector('.breed-content img')
+   await page.route('**/api/breed', async route => {
+     assert.equal(route.request().headers()['content-type'], 'image/jpeg')
+     await route.fulfill({json: {breed: null, confidence: 51, alternatives: [], milk: null}})
+   })
+   await submit.click()
+   await page.waitForSelector('.breed-result')
+   assert.match(await page.locator('.breed-result').innerText(), /51%/)
+   await page.unroute('**/api/breed')
  }
  await page.setViewportSize({width:320,height:740})
  await page.evaluate(()=>location.hash='/en/32')
@@ -127,5 +188,5 @@ try {
  assert.deepEqual(small, [320, 320])
  assert.deepEqual(errors, [])
  assert.deepEqual(results, [])
- console.log('Passed 72 screen checks, bilingual vet and voice flows and 320px layout check.')
+ console.log('Passed 72 screen checks, bilingual vet, voice, agent and breed flows and 320px layout check.')
 } finally {await browser?.close(); await server.close()}
