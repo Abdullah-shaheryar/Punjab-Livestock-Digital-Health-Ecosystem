@@ -35,24 +35,36 @@ The Vite development and preview servers process one request at a time. Audio an
 
 ## Cattle breed identification
 
-The local predictor uses the [PLDHE breed model](https://github.com/syedMoeenhaider/Pldhe/tree/89469289f92db4657565a9624af4abde734fc4d9/breed-model). Install the CPU dependencies in the same Python environment.
+The browser runs the supplied seven-class ONNX graph and its companion weights from `public/models/` with ONNX Runtime Web. Both are bundled in the app. The first prediction loads the runtime and model. The browser uses the same 224 × 224 antialiased resize, channel normalization, class ordering and confidence rules as the PyTorch predictor.
+
+The optional CPU fallback uses the [PLDHE breed model](https://github.com/syedMoeenhaider/Pldhe/tree/89469289f92db4657565a9624af4abde734fc4d9/breed-model). Install the CPU dependencies in the same Python environment.
 
 ```powershell
 uv pip install --python .venv/Scripts/python.exe --index https://download.pytorch.org/whl/cpu -r breed/requirements.txt
 ```
 
-Place the trained checkpoint at `.models/PLDHE-Breed-Model-94.9.pt` or `.models/breed_model.pt`. The GitHub folder contains the predictor and instructions. Obtain the weights separately from the model owner. The endpoint checks the files on each request.
+Place the trained checkpoint at `.models/PLDHE-Breed-Model-94.9.pt` or `.models/breed_model.pt`. The GitHub folder contains the predictor and instructions. The [PyTorch checkpoint](https://drive.google.com/file/d/111920ITheoR3Q-YdYboIdDz4qFzA8hPv/view) is available separately. The [ONNX archive](https://drive.google.com/file/d/1IcO_D_ft2aXTwGpzmnGOmwn91lvEvLre/view) contains the graph and external weights. A future nine-class model will require checking the class order and updating the label and milk-range maps before use. The endpoint checks the files on each request.
 
-Choose **Cattle breed**, then take a picture or choose a gallery photo of one cow. Select **Identify breed** after checking the preview. The local `POST /api/breed` endpoint accepts a JPEG, PNG or WebP up to 10 MB and 25 megapixels. It processes the image in memory. Camera access requires localhost or HTTPS.
+Choose **Cattle breed**, then take a picture or choose a gallery photo of one cow. Select **Identify breed** after checking the preview. The browser and local `POST /api/breed` fallback accept a JPEG, PNG or WebP up to 10 MB and 25 megapixels. It processes the image in memory. Camera access requires localhost or HTTPS.
 
 The classifier uses EfficientNet-B0 and the source model's seven classes. Confirmation requires a rounded score of at least 55% and a lead of at least 15 percentage points over the next class. Up to two alternatives with scores of at least 3% show visual similarity. These scores cannot establish ancestry. The app shows the source's breed-based milk range only for a confirmed result. These estimates apply to cows and vary by animal.
 
+## Automation admin and Saraiki intake
+
+The local [admin panel](http://127.0.0.1:5173/admin) reads the [PLDHE Saraiki AI Agent backend](https://github.com/syedMoeenhaider/Pldhe/tree/0a833cf97cbf3636de655a50498d5925125a4301/PLDHE_Saraiki_AI_Agent). Start the existing backend and configure these server-side variables in the Vite process environment or an ignored `.env.local` file. Restart Vite after changing them.
+
+- `PLDHE_BACKEND_URL` is the backend origin, for example `http://127.0.0.1:8001` for the repository launcher. Remote backends require HTTPS.
+- `PLDHE_AUTOMATION_API_KEY` is the existing backend's automation key. Keep it on the server. Never use a `VITE_` prefix.
+- `PLDHE_AI_INTAKE=true` optionally enables online service classification through `/internal/ai/extract`. It requires explicit farmer confirmation. Only use this with an approved provider. The default Saraiki assistant continues to run locally.
+
+The admin panel reads the routing queue, case history, demo tracking and demo referral assignments. It is a local, read-only monitoring interface. The n8n workflows handle job processing. The panel does not claim jobs, assign staff or dispatch cases. A public deployment requires a separately authenticated administrative backend.
+
 ## Scope
 
-The app uses sample data. It stores sample draft IDs in browser local storage. Reviewed Saraiki notes stay in memory for the current app session and disappear on reload. Location, weight and submission flows use demonstration screens.
+The app uses sample data. It stores sample draft IDs in browser local storage. Location, weight and submission flows use demonstration screens.
 
 The original V4 photos, icons and animated mascot are bundled in `src/assets/`. The two language layouts and their prototype links are defined in `src/design.json`.
 
 ## Verification
 
-Run `npm run build` for a production build. Run `npm test` to check all 72 screens and the bilingual vet, voice, agent and breed flows in Chrome. Browser tests use a synthetic microphone, controlled transcripts, a synthetic camera, controlled breed responses and the real local answer endpoint. The test uses the default Windows Chrome installation. Set `CHROME_PATH` to your browser executable if installed elsewhere.
+Run `npm run build` for a production build. Run `npm test` to check all 72 screens and the bilingual vet, voice, agent and breed flows in Chrome. Browser tests use a synthetic microphone, controlled transcripts, a synthetic camera, controlled fallback responses, actual browser ONNX inference, simulated admin API responses and the real local answer endpoint. The test uses the default Windows Chrome installation. Set `CHROME_PATH` to your browser executable if installed elsewhere.

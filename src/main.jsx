@@ -177,4 +177,9 @@ function App() {
   </main>
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+if (window.location.pathname === '/admin' || window.location.pathname === '/admin/') {
+  import('./AdminPanel.jsx').then(({ default: AdminPanel }) => root.render(<AdminPanel />))
+} else {
+  root.render(<App />)
+}

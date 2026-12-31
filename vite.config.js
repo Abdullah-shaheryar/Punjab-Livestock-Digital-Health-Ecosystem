@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { adminApi, intakeApi } from './server/adminApi.js'
 
 const python = fileURLToPath(new URL(
   process.platform === 'win32' ? './.venv/Scripts/python.exe' : './.venv/bin/python',
@@ -51,6 +52,9 @@ async function runModel(req, res, { args, types, maxBytes, audio }) {
 }
 
 function modelEndpoints(server) {
+  const config = loadEnv(server.config.mode, process.cwd(), 'PLDHE_')
+  server.middlewares.use('/api/admin', adminApi(config))
+  server.middlewares.use('/api/intake', intakeApi(config))
   server.middlewares.use('/api/transcribe', (req, res) => runModel(req, res, {
     args: [recognizer], types: ['application/octet-stream'], maxBytes: 20 * 16000 * 4, audio: true
   }))

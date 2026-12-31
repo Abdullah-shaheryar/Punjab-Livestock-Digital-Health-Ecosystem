@@ -143,6 +143,17 @@ try {
  })
  assert.equal(unconfirmed.status(), 422)
  await page.context().grantPermissions(['camera'])
+ // Check real browser inference before exercising the server fallback.
+ const browserPage = await browser.newPage({viewport: {width: 360, height: 800}})
+ await browserPage.goto(server.resolvedUrls.local[0] + '#/en/17')
+ await browserPage.route('**/api/breed', route => route.abort())
+ await browserPage.locator('input[type="file"]').setInputFiles('src/assets/PhotoWeight.png')
+ await browserPage.waitForSelector('.breed-content img')
+ await browserPage.locator('.breed-content + div button').first().click()
+ await browserPage.waitForSelector('.breed-result', {timeout: 45000})
+ assert.match(await browserPage.locator('.breed-result').innerText(), /Sahiwal zebu 63%/)
+ await browserPage.close()
+ await page.route('**/models/breed_model.onnx', route => route.abort())
  page.setDefaultTimeout(12000)
  for (const language of ['en', 'ur']) {
    await page.evaluate(lang => location.hash = '/' + lang + '/15', language)
@@ -181,6 +192,7 @@ try {
    assert.match(await page.locator('.breed-result').innerText(), /51%/)
    await page.unroute('**/api/breed')
  }
+ await page.unroute('**/models/breed_model.onnx')
  await page.setViewportSize({width:320,height:740})
  await page.evaluate(()=>location.hash='/en/32')
  await page.waitForFunction(()=>document.documentElement.lang==='en')
@@ -188,5 +200,24 @@ try {
  assert.deepEqual(small, [320, 320])
  assert.deepEqual(errors, [])
  assert.deepEqual(results, [])
- console.log('Passed 72 screen checks, bilingual vet, voice, agent and breed flows and 320px layout check.')
+ const admin = await browser.newPage({viewport: {width: 320, height: 760}})
+ await admin.route('**/api/admin/queue', route => route.fulfill({json: {
+   queue: {queued: 1, running: 2, retrying: 0, succeeded: 5, failed: 1}
+ }}))
+ await admin.route('**/api/admin/case/TEST-1', route => route.fulfill({json: {
+   case: {service_type: 'sick_animal', tracking_id: 'TEST-1', status: 'routed'},
+   jobs: [], history: []
+ }}))
+ await admin.route('**/api/admin/status/TEST-1', route => route.fulfill({json: {
+   status_message: 'Routed', next_action: 'Awaiting review'
+ }}))
+ await admin.goto(server.resolvedUrls.local[0] + 'admin')
+ await admin.waitForSelector('.queue-grid [data-stage="queued"] strong')
+ await admin.locator('input').fill('TEST-1')
+ await admin.getByRole('button', {name: 'Look up'}).click()
+ await admin.waitForSelector('.tracking')
+ assert.equal(await admin.locator('.queue-grid [data-stage="queued"] strong').innerText(), '1')
+ assert.ok(await admin.evaluate(() => document.body.scrollWidth <= innerWidth))
+ await admin.close()
+ console.log('Passed 72 screen checks, bilingual vet, voice, agent and breed flows and 320px layout check. Verified browser ONNX inference and admin tracking.')
 } finally {await browser?.close(); await server.close()}

@@ -73,6 +73,20 @@ function Result({ result, language }) {
   </section>
 }
 
+async function classify(photo, signal) {
+  try {
+    const { predictBreed } = await import('./breedModel.js')
+    return await predictBreed(photo, signal)
+  } catch {
+    signal.throwIfAborted()
+    const response = await fetch('/api/breed', {
+      method: 'POST', headers: { 'Content-Type': photo.type }, body: photo, signal
+    })
+    if (!response.ok) throw new Error('Prediction failed')
+    return response.json()
+  }
+}
+
 export function BreedScreen({ screen, page, language, navigate, layer }) {
   const text = labels[language]
   const [photo, setPhoto] = useState(null)
@@ -165,11 +179,7 @@ export function BreedScreen({ screen, page, language, navigate, layer }) {
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/api/breed', {
-        method: 'POST', headers: { 'Content-Type': photo.type }, body: photo, signal: controller.signal
-      })
-      if (!response.ok) throw new Error('Prediction failed')
-      const data = await response.json()
+      const data = await classify(photo, controller.signal)
       if (controller.signal.aborted) return
       if (data.error) return setError(text[data.error] ? data.error : 'failed')
       if (!Array.isArray(data.alternatives) || !Number.isInteger(data.confidence) ||
